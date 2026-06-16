@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grade Magnética Realista - Raio Curto</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background-color: #000000;
+            overflow: hidden;
+            height: 100vh;
+        }
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="canvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        let particles = [];
+        const gap = 32; 
+        const mouse = { x: null, y: null, radius: 70 }; // AJUSTE: Raio reduzido para um efeito mais focado
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            init();
+        }
+
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+        });
+
+        window.addEventListener('mouseleave', () => {
+            mouse.x = null;
+            mouse.y = null;
+        });
+
+        class Particle {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.baseX = x;
+                this.baseY = y;
+                this.size = 1.5;
+                this.hue = 200;
+                this.alpha = 0.15;
+                this.history = [{x: x, y: y}, {x: x, y: y}, {x: x, y: y}];
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.moveTo(this.history[this.history.length - 1].x, this.history[this.history.length - 1].y);
+                for (let i = this.history.length - 2; i >= 0; i--) {
+                    ctx.lineTo(this.history[i].x, this.history[i].y);
+                }
+                ctx.strokeStyle = `hsla(${this.hue}, 85%, 65%, ${this.alpha * 0.3})`;
+                ctx.lineWidth = this.size;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = `hsla(${this.hue}, 85%, 65%, ${this.alpha})`;
+                ctx.fill();
+            }
+
+            update() {
+                this.history.push({x: this.x, y: this.y});
+                if (this.history.length > 5) {
+                    this.history.shift();
+                }
+
+                let dx = mouse.x - this.x;
+                let dy = mouse.y - this.y;
+                let distance = Math.hypot(dx, dy);
+
+                if (distance < mouse.radius) {
+                    let force = (mouse.radius - distance) / mouse.radius;
+                    let angle = Math.atan2(dy, dx);
+                    
+                    // Empurrão um pouco mais firme já que o espaço é menor
+                    this.x -= Math.cos(angle) * force * 14;
+                    this.y -= Math.sin(angle) * force * 14;
+                    
+                    this.hue = 200 + (force * 80); 
+                    this.alpha = 0.15 + (force * 0.75);
+                    this.size = 1.5 + (force * 1.5);
+                } else {
+                    this.x += (this.baseX - this.x) * 0.06;
+                    this.y += (this.baseY - this.y) * 0.06;
+                    
+                    this.hue += (200 - this.hue) * 0.06;
+                    this.alpha += (0.12 - this.alpha) * 0.06;
+                    this.size += (1.2 - this.size) * 0.06;
+                }
+            }
+        }
+
+        function init() {
+            particles = [];
+            for (let y = 0; y < canvas.height; y += gap) {
+                for (let x = 0; x < canvas.width; x += gap) {
+                    particles.push(new Particle(x, y));
+                }
+            }
+        }
+
+        function drawLines() {
+            for (let i = 0; i < particles.length; i++) {
+                for (let j = i + 1; j < particles.length; j++) {
+                    let dx = particles[i].x - particles[j].x;
+                    let dy = particles[i].y - particles[j].y;
+                    let distance = Math.hypot(dx, dy);
+
+                    if (distance < 42) {
+                        let alpha = (42 - distance) / 42;
+                        let averageAlpha = (particles[i].alpha + particles[j].alpha) * 0.5 * alpha;
+                        let currentHue = (particles[i].hue + particles[j].hue) * 0.5;
+
+                        ctx.strokeStyle = `hsla(${currentHue}, 80%, 60%, ${averageAlpha * 0.35})`;
+                        ctx.lineWidth = 0.8;
+                        ctx.beginPath();
+                        ctx.moveTo(particles[i].x, particles[i].y);
+                        ctx.lineTo(particles[j].x, particles[j].y);
+                        ctx.stroke();
+                    }
+                }
+            }
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            for (let i = 0; i < particles.length; i++) {
+                particles[i].update();
+                particles[i].draw();
+            }
+            
+            drawLines();
+            
+            requestAnimationFrame(animate);
+        }
+
+        window.addEventListener('resize', resize);
+        resize();
+        animate();
+    </script>
+</body>
+</html>
